@@ -13,8 +13,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * `GET get-cyoa-mp3?tuneurl_id=` (iOS `CYOA.swift`). The dev backend
- * intermittently answers 400 for valid ids, so retry up to 3 times, except on 404.
+ * `GET get-cyoa-mp3?tuneurl_id=` (iOS `CYOA.swift`). The dev backend answers
+ * 400 both with `{"message":"Error in processing your request"}` and, for some
+ * ids, with the valid options array, so the body decides, not the status. Retry
+ * up to 3 times when no options came back, except on 404.
  */
 class CyoaApiClient(private val http: OkHttpClient) : CyoaSource {
 
@@ -26,7 +28,9 @@ class CyoaApiClient(private val http: OkHttpClient) : CyoaSource {
                     .addQueryParameter("tuneurl_id", tuneUrlId.toString()).build()
                 http.newCall(Request.Builder().url(url).build()).await().use { r ->
                     status = r.code
-                    if (r.isSuccessful) parseOptions(r.body?.string().orEmpty()) else emptyList()
+                    // The dev backend sometimes sends a valid options array with HTTP 400,
+                    // so read the body whatever the status; an error body parses to nothing.
+                    parseOptions(r.body?.string().orEmpty())
                 }
             } catch (e: Exception) {
                 emptyList()

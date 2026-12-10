@@ -183,7 +183,7 @@ private fun CyoaChoice(moment: TuneUrlMoment, controller: PlayerController, sour
         when {
             loaded == null -> CircularProgressIndicator(Modifier.padding(16.dp).size(32.dp))
             loaded.isEmpty() -> Text(
-                if (defaultUrl != null) "Continuing the story…" else "No choices available",
+                if (defaultUrl != null) "Couldn't load the choices. Continuing the story…" else "Couldn't load the choices",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> loaded.forEachIndexed { index, option ->

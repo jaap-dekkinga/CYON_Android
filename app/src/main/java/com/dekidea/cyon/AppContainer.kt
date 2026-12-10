@@ -2,6 +2,7 @@ package com.dekidea.cyon
 
 import android.content.Context
 import com.dekidea.cyon.data.CyoaApiClient
+import com.dekidea.cyon.data.PrefetchingCyoaSource
 import com.dekidea.cyon.data.FileBookmarksStore
 import com.dekidea.cyon.data.FileEpisodeCache
 import com.dekidea.cyon.data.FileFavoritesStore
@@ -61,7 +62,7 @@ class AppContainer(context: Context) {
     }
 
     val catalog: PodcastCatalog = ITunesPodcastCatalog(http)
-    val cyoa: CyoaSource = CyoaApiClient(http)
+    val cyoa: CyoaSource = PrefetchingCyoaSource(CyoaApiClient(http), mainScope)
 
     val favorites: FavoritesStore =
         FileFavoritesStore(JsonListFile(File(files, "Favorites.json"), gson, Favorite::class.java))
@@ -105,6 +106,7 @@ class AppContainer(context: Context) {
         scanner = scanner,
         reporter = reporter,
         bookmarks = bookmarks,
+        cyoa = cyoa,
         showScanStatus = BuildConfig.DEBUG,
     )
 }

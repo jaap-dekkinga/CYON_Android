@@ -27,12 +27,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,6 +98,12 @@ fun CyonApp(container: AppContainer) {
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val showMini = playerState.item != null && !playerState.isExpanded
+
+    // the full player covers the screen: never leave the keyboard on top of it
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(playerState.isExpanded, presented) {
+        if (playerState.isExpanded || presented != null) keyboard?.hide()
+    }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(

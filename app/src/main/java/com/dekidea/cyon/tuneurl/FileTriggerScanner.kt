@@ -4,7 +4,9 @@ import android.util.Log
 import com.dekidea.cyon.domain.TriggerScanner
 import com.dekidea.cyon.domain.TuneUrlMoment
 import java.io.File
-import kotlinx.coroutines.Dispatchers
+import android.os.Process
+import java.util.concurrent.Executors
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
@@ -43,7 +45,7 @@ class FileTriggerScanner(
         decoder.decode(file) { block -> state.append(block, endOfFile = false, this) }
         state.append(ShortArray(0), endOfFile = true, this)
         Log.d(TAG, "scan done ${file.name}: ${state.found} moments in ${System.currentTimeMillis() - started} ms")
-    }.flowOn(Dispatchers.Default)
+    }.flowOn(scanDispatcher)
 
     /** Exposed for unit tests: run the search over PCM already in memory. */
     internal fun scanPcm(pcm: ShortArray, trigger: ShortArray): Flow<TuneUrlMoment> = flow {
@@ -102,6 +104,17 @@ class FileTriggerScanner(
 
     companion object {
         private const val TAG = "CYON-TURL"
+
+        /**
+         * One background-priority thread: the scan is CPU heavy, and on the default
+         * pool it competed with audio rendering (audible speed-ups on an emulator).
+         */
+        private val scanDispatcher = Executors.newSingleThreadExecutor { r ->
+            Thread({
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                r.run()
+            }, "cyon-scan")
+        }.asCoroutineDispatcher()
     }
 }
 

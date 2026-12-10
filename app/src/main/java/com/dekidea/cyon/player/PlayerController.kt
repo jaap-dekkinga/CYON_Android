@@ -68,7 +68,7 @@ class PlayerController(
     private val bookmarks: BookmarksStore,
     private val showScanStatus: Boolean,
 ) {
-    val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
+    val player: ExoPlayer = cyonPlayerBuilder(context.applicationContext)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)

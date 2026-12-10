@@ -21,6 +21,9 @@ interface PodcastCatalog {
 /** CYOA branches registered for a TuneURL (iOS `API.getCYOAOptions`). Empty on any failure. */
 interface CyoaSource {
     suspend fun options(tuneUrlId: Int): List<CyoaOption>
+
+    /** Start loading [tuneUrlId]'s options ahead of its choice sheet. Optional. */
+    fun prefetch(tuneUrlId: Int) {}
 }
 
 /** Podcast listening analytics (iOS `Reporting`). Fire-and-forget. */

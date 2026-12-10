@@ -10,6 +10,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.dekidea.cyon.domain.BookmarksStore
+import com.dekidea.cyon.domain.CyoaSource
 import com.dekidea.cyon.domain.Episode
 import com.dekidea.cyon.domain.EpisodeCache
 import com.dekidea.cyon.domain.ListeningReporter
@@ -66,6 +67,7 @@ class PlayerController(
     private val scanner: TriggerScanner,
     private val reporter: ListeningReporter,
     private val bookmarks: BookmarksStore,
+    private val cyoa: CyoaSource,
     private val showScanStatus: Boolean,
 ) {
     val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
@@ -282,6 +284,7 @@ class PlayerController(
                     if (currentFile != file) return@collect
                     Log.d(TAG_TURL, "moment id=${moment.id} time=${moment.timeSeconds}s type=${moment.type} match=${moment.matchPercentage}")
                     found += moment
+                    if (moment.isCyoa) cyoa.prefetch(moment.id)
                     moments = found.toList()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -297,23 +300,17 @@ class PlayerController(
 
     private fun reportScanResult(found: List<TuneUrlMoment>) {
         val choices = found.filter { it.isCyoa }
-        val text = when {
-            choices.isNotEmpty() -> {
-                val more = if (choices.size > 1) " (+${choices.size - 1} more)" else ""
-                "Choice moment at ${choices[0].timeSeconds.toDouble().formatDuration()}, match ${choices[0].matchPercentage}%$more"
-            }
-            found.isEmpty() -> "No choice moments found in this episode"
-            else -> {
-                val best = found.maxBy { it.matchPercentage }
-                "No choice moment matched (best: ${best.type} ${best.matchPercentage}%)"
-            }
+        val text = when (choices.size) {
+            0 -> "No choice moment in this episode"
+            1 -> "Choice moment found at ${choices[0].timeSeconds.toDouble().formatDuration()}"
+            else -> "${choices.size} choice moments found, first at ${choices[0].timeSeconds.toDouble().formatDuration()}"
         }
         setScanStatus(text, hideAfterMs = 8_000)
     }
 
     private fun setScanStatus(text: String, hideAfterMs: Long? = null) {
         Log.d(TAG_TURL, "scan status: $text")
-        // test aid only: match percentages are not meant for listeners
+        // test aid only (debug builds)
         if (!showScanStatus) return
         _state.update { it.copy(scanStatus = text) }
         if (hideAfterMs != null) scope.launch {

@@ -1,6 +1,7 @@
 package com.dekidea.cyon.tuneurl
 
 import android.media.AudioFormat
+import android.util.Log
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -41,7 +42,9 @@ class PcmDecoder(private val targetRate: Int = FINGERPRINT_SAMPLE_RATE) {
             var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             var floatPcm = false
-            var resampler = Resampler(sampleRate, targetRate)
+            var resampler: Resampler? = null
+            // the first ~half second of decoded blocks, held until their timestamps show the real rate
+            val pending = ArrayList<Pair<FloatArray, Long>>()
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
@@ -70,7 +73,9 @@ class PcmDecoder(private val targetRate: Int = FINGERPRINT_SAMPLE_RATE) {
                         channels = out.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         floatPcm = out.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
                             out.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                        resampler = Resampler(sampleRate, targetRate)
+                        Log.d(TAG, "decoder output: ${sampleRate} Hz, $channels ch, float=$floatPcm")
+                        resampler = null
+                        pending.clear()
                     }
                     outIndex >= 0 -> {
                         if (info.size > 0) {
@@ -93,12 +98,24 @@ class PcmDecoder(private val targetRate: Int = FINGERPRINT_SAMPLE_RATE) {
                                 }
                             }
                             decoder.releaseOutputBuffer(outIndex, false)
-                            val block = resampler.process(mono)
-                            if (block.isNotEmpty()) onBlock(block)
+                            val active = resampler
+                            if (active != null) {
+                                active.process(mono).takeIf { it.isNotEmpty() }?.let { onBlock(it) }
+                            } else {
+                                pending += mono to info.presentationTimeUs
+                                val rate = measuredRate(sampleRate, pending)
+                                if (rate != null) {
+                                    resampler = flushPending(rate, sampleRate, pending, onBlock)
+                                }
+                            }
                         } else {
                             decoder.releaseOutputBuffer(outIndex, false)
                         }
-                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                            outputDone = true
+                            // a very short file: too little to measure, trust the format
+                            if (resampler == null) flushPending(sampleRate, sampleRate, pending, onBlock)
+                        }
                     }
                 }
             }
@@ -109,8 +126,49 @@ class PcmDecoder(private val targetRate: Int = FINGERPRINT_SAMPLE_RATE) {
         }
     }
 
+    /** Effective rate once the held blocks span enough media time, else null (keep holding). */
+    private fun measuredRate(reported: Int, blocks: List<Pair<FloatArray, Long>>): Int? {
+        // skip the first block: decoders trim their start-up delay from it
+        if (blocks.size < 3) return null
+        val span = blocks.last().second - blocks[1].second
+        if (span < MEASURE_SPAN_US) return null
+        val samples = (1 until blocks.size - 1).sumOf { blocks[it].first.size }
+        return effectiveSampleRate(reported, samples, span)
+    }
+
+    private suspend fun flushPending(
+        rate: Int,
+        reported: Int,
+        blocks: MutableList<Pair<FloatArray, Long>>,
+        onBlock: suspend (ShortArray) -> Unit,
+    ): Resampler {
+        if (rate != reported) Log.w(TAG, "decoder reports $reported Hz but its timestamps say $rate Hz: using $rate")
+        else Log.d(TAG, "decoder rate $rate Hz confirmed by timestamps")
+        val r = Resampler(rate, targetRate)
+        for ((block, _) in blocks) r.process(block).takeIf { it.isNotEmpty() }?.let { onBlock(it) }
+        blocks.clear()
+        return r
+    }
+
     companion object {
+        private const val MEASURE_SPAN_US = 500_000L
         const val FINGERPRINT_SAMPLE_RATE = 10_240
+        private const val TAG = "CYON-TURL"
+        private val STANDARD_RATES = intArrayOf(8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 88_200, 96_000)
+
+        /**
+         * The rate the decoded audio really has. Some decoders (seen on an x86_64
+         * emulator) report a format that does not match the samples they emit,
+         * which halves or doubles every scan time and garbles the fingerprint.
+         * [samples] mono samples spanned [ptsDeltaUs] of media time; when that
+         * disagrees with [reported] by more than 15 %, the nearest standard rate wins.
+         */
+        fun effectiveSampleRate(reported: Int, samples: Int, ptsDeltaUs: Long): Int {
+            if (samples <= 0 || ptsDeltaUs <= 0) return reported
+            val measured = samples * 1_000_000.0 / ptsDeltaUs
+            if (kotlin.math.abs(measured - reported) / reported <= 0.15) return reported
+            return STANDARD_RATES.minBy { kotlin.math.abs(it - measured) }
+        }
     }
 }
 

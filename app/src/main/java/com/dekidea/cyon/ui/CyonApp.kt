@@ -34,6 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,13 +104,24 @@ fun CyonApp(container: AppContainer) {
     val route = backStack?.destination?.route
     val showMini = playerState.item != null && !playerState.isExpanded
 
-    // the full player covers the screen: never leave the keyboard on top of it
+    // Closing the keyboard must also take focus off the search field. Hiding alone
+    // (or clearFocus) left the field focused or let Compose hand focus straight back
+    // to it, and a focused field reopens the keyboard. A focusable root takes it.
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusSink = remember { FocusRequester() }
+    val dismissKeyboard: () -> Unit = remember(keyboard) {
+        {
+            runCatching { focusSink.requestFocus() }
+            keyboard?.hide()
+        }
+    }
+    // the full player covers the screen: never leave the keyboard on top of it
     LaunchedEffect(playerState.isExpanded, presented) {
-        if (playerState.isExpanded || presented != null) keyboard?.hide()
+        if (playerState.isExpanded || presented != null) dismissKeyboard()
     }
 
-    Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalDismissKeyboard provides dismissKeyboard) {
+    Box(Modifier.fillMaxSize().focusRequester(focusSink).focusable()) {
         Scaffold(
             topBar = {
                 val podcast = openPodcast
@@ -217,4 +233,8 @@ fun CyonApp(container: AppContainer) {
 
         MomentHost(presented, controller, container.cyoa)
     }
+    }
 }
+
+/** Closes the keyboard and takes focus off any text field (see CyonApp). */
+val LocalDismissKeyboard = staticCompositionLocalOf<() -> Unit> { {} }

@@ -57,6 +57,7 @@ class FileTriggerScanner(
         private val buffer = PcmBuffer()
         private var next = 0L // absolute sample index of the next window start to test
         var found = 0
+        private var lastLogged = 0L
 
         private val rate = cfg.sampleRate
         private val window = (cfg.windowSeconds * rate).toInt()
@@ -97,6 +98,10 @@ class FileTriggerScanner(
                 } else {
                     next += coarse
                 }
+                if (next / rate / PROGRESS_LOG_SECONDS > lastLogged) {
+                    lastLogged = next / rate / PROGRESS_LOG_SECONDS
+                    Log.d(TAG, "scanned to ${next / rate}s")
+                }
                 buffer.trimBefore(next - coarse)
             }
         }
@@ -104,14 +109,17 @@ class FileTriggerScanner(
 
     companion object {
         private const val TAG = "CYON-TURL"
+        private const val PROGRESS_LOG_SECONDS = 60
 
         /**
-         * One background-priority thread: the scan is CPU heavy, and on the default
-         * pool it competed with audio rendering (audible speed-ups on an emulator).
+         * One dedicated thread, a notch below normal priority. Not
+         * THREAD_PRIORITY_BACKGROUND: Android caps background-group threads to a
+         * small CPU share, and the scan must finish well before the listener
+         * reaches the first moment. Playback runs on its own audio threads.
          */
         private val scanDispatcher = Executors.newSingleThreadExecutor { r ->
             Thread({
-                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT + Process.THREAD_PRIORITY_LESS_FAVORABLE)
                 r.run()
             }, "cyon-scan")
         }.asCoroutineDispatcher()

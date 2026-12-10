@@ -196,7 +196,8 @@ class Resampler(private val inRate: Int, private val outRate: Int) {
             historyPos = (historyPos + 1) % taps
             filtered[i] = historySum / taps
         }
-        val out = ArrayList<Short>(input.size * outRate / inRate + 2)
+        val out = ShortArray((filtered.size / step).toInt() + 2)
+        var n = 0
         val base = consumed
         while (position < base + filtered.size) {
             val idx = position - base
@@ -204,12 +205,12 @@ class Resampler(private val inRate: Int, private val outRate: Int) {
             val frac = (idx - i0).toFloat()
             val a = if (i0 < 0) previous else filtered[i0]
             val b = if (i0 + 1 < filtered.size) filtered[i0 + 1] else filtered[filtered.size - 1]
-            out += clamp(a + (b - a) * frac)
+            out[n++] = clamp(a + (b - a) * frac)
             position += step
         }
         consumed += filtered.size
         if (filtered.isNotEmpty()) previous = filtered[filtered.size - 1]
-        return out.toShortArray()
+        return out.copyOf(n)
     }
 
     private fun clamp(v: Float): Short = v.coerceIn(-32768f, 32767f).toInt().toShort()

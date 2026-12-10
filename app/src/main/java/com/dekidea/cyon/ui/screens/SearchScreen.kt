@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,6 +99,7 @@ class SearchViewModel(
 @Composable
 fun SearchScreen(vm: SearchViewModel, onOpenPodcast: (Podcast) -> Unit) {
     val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = vm.query,
@@ -110,7 +112,11 @@ fun SearchScreen(vm: SearchViewModel, onOpenPodcast: (Podcast) -> Unit) {
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
-            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); vm.search() }),
+            keyboardActions = KeyboardActions(onSearch = {
+                keyboard?.hide()
+                focus.clearFocus()
+                vm.search()
+            }),
         )
         when {
             vm.isSearching -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

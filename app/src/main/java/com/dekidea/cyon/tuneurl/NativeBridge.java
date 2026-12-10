@@ -14,6 +14,13 @@ import java.nio.ByteBuffer;
 final class NativeBridge {
     private NativeBridge() {}
 
+    // TuneURLNative declares the native methods but does not load the library:
+    // the SDK loads "native-lib" from an internal class that only its own
+    // detectors touch. Without this, every call fails with UnsatisfiedLinkError.
+    static {
+        System.loadLibrary("native-lib");
+    }
+
     static final int V1 = TuneURLNative.FORMAT_VERSION_V1;
     static final int V2 = TuneURLNative.FORMAT_VERSION_V2;
 
@@ -25,7 +32,6 @@ final class NativeBridge {
         return TuneURLNative.INSTANCE.extractFingerprint(pcm, sampleCount, version);
     }
 
-    static void load() {
-        TuneURLNative instance = TuneURLNative.INSTANCE;
-    }
+    /** Forces the static initializer, which loads the native library. */
+    static void load() {}
 }

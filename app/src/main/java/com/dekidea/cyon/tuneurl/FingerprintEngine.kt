@@ -29,7 +29,10 @@ class SdkFingerprintEngine : FingerprintEngine {
             trigger.toDirectBuffer(), trigger.size,
             NativeBridge.V2,
         )
-    } catch (e: Throwable) {
+    } catch (e: UnsatisfiedLinkError) {
+        // the native library is missing: stop the scan instead of failing every window
+        throw IllegalStateException("TuneURL native library unavailable", e)
+    } catch (e: Exception) {
         Log.e(TAG, "getSimilarity failed", e)
         0f
     }
@@ -37,7 +40,9 @@ class SdkFingerprintEngine : FingerprintEngine {
     override fun fingerprint(pcm: ShortArray): ByteArray? = try {
         NativeBridge.extractFingerprint(pcm.toDirectBuffer(), pcm.size, NativeBridge.V1)
             ?.takeIf { it.isNotEmpty() }
-    } catch (e: Throwable) {
+    } catch (e: UnsatisfiedLinkError) {
+        throw IllegalStateException("TuneURL native library unavailable", e)
+    } catch (e: Exception) {
         Log.e(TAG, "extractFingerprint failed", e)
         null
     }
@@ -53,7 +58,11 @@ class SdkFingerprintEngine : FingerprintEngine {
 
         /** Load the native library early (the SDK's loader class does this in its static init). */
         fun warmUp() {
-            runCatching { NativeBridge.load() }
+            try {
+                NativeBridge.load()
+            } catch (e: Throwable) {
+                Log.e(TAG, "TuneURL native library failed to load", e)
+            }
         }
     }
 }

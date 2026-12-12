@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The iOS launch screen (LaunchScreen-HearAct): the white HearAct mark on purple. -->
+    <color name="hearact_purple">#6254CA</color>
+
+    <style name="Theme.CYON.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/hearact_purple</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.CYON</item>
+    </style>
+</resources>

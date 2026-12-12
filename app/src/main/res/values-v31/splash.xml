@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: the "HearAct" wordmark under the mark, as on the iOS launch screen. -->
+    <style name="Theme.CYON.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/hearact_purple</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.CYON</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_branding</item>
+    </style>
+</resources>

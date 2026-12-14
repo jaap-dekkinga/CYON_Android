@@ -83,6 +83,7 @@ dependencies {
     // (see app/libs/README.md). Its own dependencies are declared below.
     implementation(files("libs/tuneurl-sdk.aar"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
